@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>30 купонов — финальная версия</title>
+<style>
+  :root {
+    --bg:#ffffff; --card:#fff; --text:#800020; --muted:#7a4a56; --accent:#800020;
+    --border:#ecd7dc; --shadow: rgba(128,0,32,0.08);
+  }
+  html, body { margin:0; padding:0; background:var(--bg); color:var(--text);
+                font-family:-apple-system, Segoe UI, Roboto, Inter, sans-serif; }
+  .wrap { max-width:900px; margin:22px auto; padding:16px; position:relative; z-index:2; isolation:isolate; }
+  h1 { text-align:center; margin:6px 0 2px; font-size:clamp(22px,4vw,34px); color:var(--accent);}
+  .rules { text-align:center; color:var(--muted); font-size:12px; margin-bottom:12px; }
+
+  .hearts { pointer-events:none; position:fixed; inset:0; overflow:hidden; z-index:0; }
+  .heart { position:absolute; transform: rotate(45deg); background: var(--accent); opacity:.18; filter: blur(.3px); animation: floatUp linear infinite; }
+  .heart::before, .heart::after { content:''; position:absolute; background:var(--accent); border-radius:50%; }
+  .heart::before { width:100%; height:100%; top:-50%; left:0; }
+  .heart::after  { width:100%; height:100%; left:-50%; top:0; }
+  @keyframes floatUp { 0% { transform: translateY(100vh) rotate(45deg); opacity:.0; } 12% { opacity:.28; } 88% { opacity:.28; } 100% { transform: translateY(-20vh) rotate(45deg); opacity:0; } }
+
+  /* Письмо */
+  #letter_toggle { position:absolute; opacity:0; width:0; height:0; pointer-events:none; }
+  .open-letter-holder { display:grid; place-items:center; margin:8px 0 60px; position:relative; z-index:1; pointer-events:none; }
+  .envelope-btn { pointer-events:auto; width:min(200px, 44vw); height:min(120px, 26vw); position:relative; cursor:pointer;
+                   border-radius:12px; background:#fff; border:1px solid var(--border);
+                   box-shadow: 0 10px 24px rgba(128,0,32,0.12); }
+  .envelope-btn::after  { content:''; position:absolute; left:0; right:0; top:0; height:55%;
+                           background:linear-gradient(180deg,#f7e9ec,#fdfbfb); clip-path:polygon(0 0,100% 0,50% 100%);
+                           border-bottom:1px solid var(--border); }
+  .envelope-btn .addr { position:absolute; left:6px; right:6px; bottom:16%; text-align:center;
+                         font-family:"Playfair Display","Cormorant Garamond","Georgia",serif;
+                         font-style:italic; font-weight:300; color:var(--accent); font-size:clamp(13px,2.6vw,16px);}
+  .after-envelope-spacer { height:60px; pointer-events:none; }
+
+  .letter-overlay { position:fixed; inset:0; z-index:9999; pointer-events:none; }
+  .letter-backdrop, .letter-dialog { opacity:0; transition:opacity .25s ease; }
+  #letter_toggle:checked ~ .letter-overlay { pointer-events:auto; }
+  #letter_toggle:checked ~ .letter-overlay .letter-backdrop,
+  #letter_toggle:checked ~ .letter-overlay .letter-dialog { opacity:1; pointer-events:auto; }
+  .letter-backdrop { position:fixed; inset:0; background: rgba(255,255,255,0.85); backdrop-filter: blur(2px); }
+  .letter-dialog   { position:fixed; inset:0; display:grid; place-items:center; padding:24px; pointer-events:none; }
+  .envelope-modal  { position:relative; width:min(720px, 92vw); height:min(460px, 70vw); background:#fff; border:1px solid var(--border);
+                      border-radius:12px; box-shadow:0 22px 50px rgba(128,0,32,0.15); pointer-events:auto; }
+  .paper { position:absolute; left:6%; right:6%; top:10%; bottom:14%; background:#fff; border:1px solid var(--border);
+            border-radius:10px; padding:18px 16px; color:var(--text);
+            font-family:"Playfair Display","Cormorant Garamond","Georgia",serif; font-style:italic; font-weight:300;
+            display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:8px; overflow:auto; }
+  .paper .title { font-weight:800; letter-spacing:0.6px; font-style:normal; text-transform:uppercase; font-size:clamp(14px,2.6vw,18px); color:var(--accent); margin:0; }
+  .paper .body  { white-space: pre-wrap; line-height:1.6; font-size:clamp(13px,2.4vw,16px); max-width:88%; }
+  .close-x { position:absolute; top:6px; right:6px; width:26px; height:26px; border-radius:50%;
+              background:rgba(128,0,32,0.08); color:#800020; font-weight:800; display:grid; place-items:center;
+              font-size:16px; text-decoration:none; }
+  .close-text { display:inline-block; margin-top:8px; font-size:clamp(12px,2.2vw,14px); color:var(--accent);
+                 font-style:italic; font-weight:300; text-decoration:none; cursor:pointer; }
+
+  /* Купоны */
+  .grid { position:relative; z-index:5; display:grid; grid-template-columns:repeat(auto-fill, minmax(220px,1fr)); gap:12px; }
+  .card { position:relative; background:var(--card); border:1px solid var(--border); border-radius:10px;
+           box-shadow:0 6px 16px var(--shadow); padding:4px 8px; }
+  .card input[type="checkbox"] { position:absolute; opacity:0; width:0; height:0; }
+  .hdr { display:block; width:100%; padding:14px 10px; cursor:pointer; -webkit-tap-highlight-color: transparent; user-select:none; }
+  .hdr > * { pointer-events:none; }
+  .pill { display:inline-block; font-size:12px; color:var(--accent); background:rgba(128,0,32,0.06);
+          padding:6px 12px; border-radius:999px; border:1px solid var(--border);}
+  .panel { max-height:0; overflow:hidden; transition:max-height .25s ease; }
+  .panel-inner { padding:8px 2px 10px; }
+  .panel .content { margin-top:2px; line-height:1.5; font-size:14px; }
+
+  /* Одноразовая активация */
+  .use { position:absolute; opacity:0; width:0; height:0; }
+  .use-btn { display:inline-block; margin-top:10px; font-size:12px; padding:6px 10px;
+              color:#fff; background:var(--accent); border-radius:999px; font-weight:700; cursor:pointer; }
+  .used-badge { display:none; margin-top:10px; font-size:12px; padding:4px 8px; color:var(--accent);
+                 background:rgba(128,0,32,0.08); border:1px solid var(--border); border-radius:999px; font-weight:700; }
+  .use:checked + .use-btn { display:none; }
+  .use:checked ~ .used-badge { display:inline-flex; }
+
+  .card .toggle:checked ~ .panel { max-height:260px; }
+</style>
+</head>
+<body>
+  <div class="hearts"><span class="heart" style="left:0%; animation-duration:12s; animation-delay:-0s; width:10px; height:10px;"></span><span class="heart" style="left:37%; animation-duration:13s; animation-delay:-1s; width:11px; height:11px;"></span><span class="heart" style="left:74%; animation-duration:14s; animation-delay:-2s; width:12px; height:12px;"></span><span class="heart" style="left:11%; animation-duration:15s; animation-delay:-3s; width:13px; height:13px;"></span><span class="heart" style="left:48%; animation-duration:16s; animation-delay:-4s; width:14px; height:14px;"></span><span class="heart" style="left:85%; animation-duration:17s; animation-delay:-5s; width:15px; height:15px;"></span><span class="heart" style="left:22%; animation-duration:18s; animation-delay:-6s; width:16px; height:16px;"></span><span class="heart" style="left:59%; animation-duration:19s; animation-delay:-7s; width:17px; height:17px;"></span><span class="heart" style="left:96%; animation-duration:20s; animation-delay:-8s; width:18px; height:18px;"></span><span class="heart" style="left:33%; animation-duration:21s; animation-delay:-9s; width:19px; height:19px;"></span><span class="heart" style="left:70%; animation-duration:22s; animation-delay:-10s; width:20px; height:20px;"></span><span class="heart" style="left:7%; animation-duration:12s; animation-delay:-11s; width:21px; height:21px;"></span><span class="heart" style="left:44%; animation-duration:13s; animation-delay:-12s; width:10px; height:10px;"></span><span class="heart" style="left:81%; animation-duration:14s; animation-delay:-13s; width:11px; height:11px;"></span><span class="heart" style="left:18%; animation-duration:15s; animation-delay:-14s; width:12px; height:12px;"></span><span class="heart" style="left:55%; animation-duration:16s; animation-delay:-15s; width:13px; height:13px;"></span><span class="heart" style="left:92%; animation-duration:17s; animation-delay:-16s; width:14px; height:14px;"></span><span class="heart" style="left:29%; animation-duration:18s; animation-delay:-0s; width:15px; height:15px;"></span><span class="heart" style="left:66%; animation-duration:19s; animation-delay:-1s; width:16px; height:16px;"></span><span class="heart" style="left:3%; animation-duration:20s; animation-delay:-2s; width:17px; height:17px;"></span><span class="heart" style="left:40%; animation-duration:21s; animation-delay:-3s; width:18px; height:18px;"></span><span class="heart" style="left:77%; animation-duration:22s; animation-delay:-4s; width:19px; height:19px;"></span><span class="heart" style="left:14%; animation-duration:12s; animation-delay:-5s; width:20px; height:20px;"></span><span class="heart" style="left:51%; animation-duration:13s; animation-delay:-6s; width:21px; height:21px;"></span><span class="heart" style="left:88%; animation-duration:14s; animation-delay:-7s; width:10px; height:10px;"></span><span class="heart" style="left:25%; animation-duration:15s; animation-delay:-8s; width:11px; height:11px;"></span><span class="heart" style="left:62%; animation-duration:16s; animation-delay:-9s; width:12px; height:12px;"></span><span class="heart" style="left:99%; animation-duration:17s; animation-delay:-10s; width:13px; height:13px;"></span><span class="heart" style="left:36%; animation-duration:18s; animation-delay:-11s; width:14px; height:14px;"></span><span class="heart" style="left:73%; animation-duration:19s; animation-delay:-12s; width:15px; height:15px;"></span><span class="heart" style="left:10%; animation-duration:20s; animation-delay:-13s; width:16px; height:16px;"></span><span class="heart" style="left:47%; animation-duration:21s; animation-delay:-14s; width:17px; height:17px;"></span><span class="heart" style="left:84%; animation-duration:22s; animation-delay:-15s; width:18px; height:18px;"></span><span class="heart" style="left:21%; animation-duration:12s; animation-delay:-16s; width:19px; height:19px;"></span><span class="heart" style="left:58%; animation-duration:13s; animation-delay:-0s; width:20px; height:20px;"></span><span class="heart" style="left:95%; animation-duration:14s; animation-delay:-1s; width:21px; height:21px;"></span><span class="heart" style="left:32%; animation-duration:15s; animation-delay:-2s; width:10px; height:10px;"></span><span class="heart" style="left:69%; animation-duration:16s; animation-delay:-3s; width:11px; height:11px;"></span><span class="heart" style="left:6%; animation-duration:17s; animation-delay:-4s; width:12px; height:12px;"></span><span class="heart" style="left:43%; animation-duration:18s; animation-delay:-5s; width:13px; height:13px;"></span><span class="heart" style="left:80%; animation-duration:19s; animation-delay:-6s; width:14px; height:14px;"></span><span class="heart" style="left:17%; animation-duration:20s; animation-delay:-7s; width:15px; height:15px;"></span></div>
+
+  <div class="wrap">
+    <h1>30 дней приятных сюрпризов для тебя</h1>
+    <div class="rules">Правила просты: открывай по одному в день (или как захочешь).</div>
+
+    <input type="checkbox" id="letter_toggle">
+
+    <div class="open-letter-holder">
+      <label for="letter_toggle" class="envelope-btn" title="Открыть письмо">
+        <span class="addr">Письмо от Ульяны Станиславу</span>
+      </label>
+    </div>
+
+    <div class="after-envelope-spacer" aria-hidden="true"></div>
+
+    <div class="grid">
+
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day1">
+        <label class="hdr" for="day1">
+          <span class="pill">Купон 1</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">🔥 Купон: минет — по твоему выбору времени и места (в пределах разумного 😏)</div>
+            <input class="use" type="checkbox" id="use1">
+            <label class="use-btn" for="use1">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day2">
+        <label class="hdr" for="day2">
+          <span class="pill">Купон 2</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">❤️ Купон: массаж 60 минут — спина, шея, плечи (или где попросишь)</div>
+            <input class="use" type="checkbox" id="use2">
+            <label class="use-btn" for="use2">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day3">
+        <label class="hdr" for="day3">
+          <span class="pill">Купон 3</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">😏 Купон: 15 минут безудержных поцелуев — без телефона и отвлечений</div>
+            <input class="use" type="checkbox" id="use3">
+            <label class="use-btn" for="use3">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day4">
+        <label class="hdr" for="day4">
+          <span class="pill">Купон 4</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">🍽️ Купон: ужин при свечах — меню выбираешь ты, сервировка на мне</div>
+            <input class="use" type="checkbox" id="use4">
+            <label class="use-btn" for="use4">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day5">
+        <label class="hdr" for="day5">
+          <span class="pill">Купон 5</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">🛏️ Купон: завтрак в постель — сладкий или солёный, выбирай</div>
+            <input class="use" type="checkbox" id="use5">
+            <label class="use-btn" for="use5">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day6">
+        <label class="hdr" for="day6">
+          <span class="pill">Купон 6</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">🎬 Купон: вечер твоего кино — ты выбираешь фильм, я — закуски и обнимашки</div>
+            <input class="use" type="checkbox" id="use6">
+            <label class="use-btn" for="use6">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day7">
+        <label class="hdr" for="day7">
+          <span class="pill">Купон 7</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">💌 Купон: письмо-исповедь — честно о чувствах (коротко, но по делу)</div>
+            <input class="use" type="checkbox" id="use7">
+            <label class="use-btn" for="use7">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day8">
+        <label class="hdr" for="day8">
+          <span class="pill">Купон 8</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">🚿 Купон: совместный душ — пена, музыка и никакой спешки</div>
+            <input class="use" type="checkbox" id="use8">
+            <label class="use-btn" for="use8">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day9">
+        <label class="hdr" for="day9">
+          <span class="pill">Купон 9</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">🧸 Купон: 30 минут «обнимательного кокона» — лечим стресс</div>
+            <input class="use" type="checkbox" id="use9">
+            <label class="use-btn" for="use9">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day10">
+        <label class="hdr" for="day10">
+          <span class="pill">Купон 10</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">😈 Купон: игривое аудио/сообщение днём — чтобы раззадорить до вечера</div>
+            <input class="use" type="checkbox" id="use10">
+            <label class="use-btn" for="use10">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day11">
+        <label class="hdr" for="day11">
+          <span class="pill">Купон 11</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">👗 Купон: я наряжаюсь так, как хочешь ты (из доступного гардероба)</div>
+            <input class="use" type="checkbox" id="use11">
+            <label class="use-btn" for="use11">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day12">
+        <label class="hdr" for="day12">
+          <span class="pill">Купон 12</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">🌙 Купон: прогулка ночью + горячий чай и поцелуи на закуску</div>
+            <input class="use" type="checkbox" id="use12">
+            <label class="use-btn" for="use12">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day13">
+        <label class="hdr" for="day13">
+          <span class="pill">Купон 13</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">🕯️ Купон: ритуал релакса — ароматы, тёплое масло, медленный темп</div>
+            <input class="use" type="checkbox" id="use13">
+            <label class="use-btn" for="use13">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day14">
+        <label class="hdr" for="day14">
+          <span class="pill">Купон 14</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">💃 Купон: мини-танец для тебя — приватно дома</div>
+            <input class="use" type="checkbox" id="use14">
+            <label class="use-btn" for="use14">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day15">
+        <label class="hdr" for="day15">
+          <span class="pill">Купон 15</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">🛒 Купон: вкусняшка по твоему желанию — десерт/фрукты/сырная тарелка</div>
+            <input class="use" type="checkbox" id="use15">
+            <label class="use-btn" for="use15">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day16">
+        <label class="hdr" for="day16">
+          <span class="pill">Купон 16</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">🏠 Купон: вечер без телефона — только мы вдвоём</div>
+            <input class="use" type="checkbox" id="use16">
+            <label class="use-btn" for="use16">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day17">
+        <label class="hdr" for="day17">
+          <span class="pill">Купон 17</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">🧩 Купон: «три желания» — ты пишешь три, я выполняю одно сегодня</div>
+            <input class="use" type="checkbox" id="use17">
+            <label class="use-btn" for="use17">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day18">
+        <label class="hdr" for="day18">
+          <span class="pill">Купон 18</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">😏 Купон: «дразнилка-день» — маленькие сюрпризы в течение дня</div>
+            <input class="use" type="checkbox" id="use18">
+            <label class="use-btn" for="use18">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day19">
+        <label class="hdr" for="day19">
+          <span class="pill">Купон 19</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">💋 Купон: поцелуй где угодно (там, где прилично и безопасно)</div>
+            <input class="use" type="checkbox" id="use19">
+            <label class="use-btn" for="use19">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day20">
+        <label class="hdr" for="day20">
+          <span class="pill">Купон 20</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">🗓️ Купон: свидание-сюрприз, которое планирую я</div>
+            <input class="use" type="checkbox" id="use20">
+            <label class="use-btn" for="use20">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day21">
+        <label class="hdr" for="day21">
+          <span class="pill">Купон 21</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">👑 Купон: «король дня» — ты принимаешь милые решения до вечера</div>
+            <input class="use" type="checkbox" id="use21">
+            <label class="use-btn" for="use21">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day22">
+        <label class="hdr" for="day22">
+          <span class="pill">Купон 22</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">🧺 Купон: я беру на себя одно твоё дело/домашнюю задачу</div>
+            <input class="use" type="checkbox" id="use22">
+            <label class="use-btn" for="use22">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day23">
+        <label class="hdr" for="day23">
+          <span class="pill">Купон 23</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">🛌 Купон: медленная ленивая утренняя сессия объятий + кофе</div>
+            <input class="use" type="checkbox" id="use23">
+            <label class="use-btn" for="use23">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day24">
+        <label class="hdr" for="day24">
+          <span class="pill">Купон 24</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">🎲 Купон: «удача решает» — монетка выбирает: массаж / душ / поцелуи / десерт</div>
+            <input class="use" type="checkbox" id="use24">
+            <label class="use-btn" for="use24">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day25">
+        <label class="hdr" for="day25">
+          <span class="pill">Купон 25</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">🧖 Купон: тёплый масляный массаж стоп и икр перед сном</div>
+            <input class="use" type="checkbox" id="use25">
+            <label class="use-btn" for="use25">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day26">
+        <label class="hdr" for="day26">
+          <span class="pill">Купон 26</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">📸 Купон: мини-фотосессия друг для друга — игриво/романтично</div>
+            <input class="use" type="checkbox" id="use26">
+            <label class="use-btn" for="use26">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day27">
+        <label class="hdr" for="day27">
+          <span class="pill">Купон 27</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">🎵 Купон: плейлист для тебя + танец в конце</div>
+            <input class="use" type="checkbox" id="use27">
+            <label class="use-btn" for="use27">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day28">
+        <label class="hdr" for="day28">
+          <span class="pill">Купон 28</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">🚗 Купон: ночная поездка/катка на выбор — музыка и разговоры</div>
+            <input class="use" type="checkbox" id="use28">
+            <label class="use-btn" for="use28">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day29">
+        <label class="hdr" for="day29">
+          <span class="pill">Купон 29</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">🎮 Купон: игра «я выполняю твои 3 милых задания сегодня»</div>
+            <input class="use" type="checkbox" id="use29">
+            <label class="use-btn" for="use29">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <input class="toggle" type="checkbox" id="day30">
+        <label class="hdr" for="day30">
+          <span class="pill">Купон 30</span>
+        </label>
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="content">🍓 Купон: клубника/фрукты с взбитыми сливками в постели</div>
+            <input class="use" type="checkbox" id="use30">
+            <label class="use-btn" for="use30">Активировать</label>
+            <span class="used-badge">Использовано</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="letter-overlay" role="dialog" aria-label="Письмо «От Ульяны Станиславу»">
+      <label for="letter_toggle" class="letter-backdrop" aria-hidden="true"></label>
+      <div class="letter-dialog">
+        <div class="envelope-modal">
+          <label for="letter_toggle" class="close-x" aria-label="Закрыть">&times;</label>
+          <div class="paper">
+            <div class="title"><b>ВАЖНЫЕ СЛОВА ДЛЯ ТЕБЯ ✨</b></div>
+            <div class="body">Приветствую тебя, мой любимый человек. Этот адвент-календарь был сделан мной для тебя, чтобы я могла быть чуточку ближе к тебе в любой момент, когда бы ты этого захотел. Пусть он станет для тебя не просто сюрпризом, а напоминанием, что я хочу быть рядом с тобой. Ты любим, желанен и невероятно важен для меня.
+С любовью, Ульяна.❤️</div>
+            <label for="letter_toggle" class="close-text">Закрыть письмо</label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</body>
+</html>
